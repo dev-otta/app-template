@@ -1,0 +1,104 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: devotta
+          POSTGRES_PASSWORD: devotta
+          POSTGRES_DB: devotta_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U devotta -d devotta_test" --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify production migration script
+        env:
+          DATABASE_URL: postgres://devotta:devotta@localhost:5432/devotta_test
+        run: |
+          pnpm --filter web db:migrate:deploy
+          pnpm --filter web db:migrate:deploy
+      - run: pnpm typecheck
+      - run: pnpm --filter web test
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://devotta:devotta@localhost:5436/devotta
+      BETTER_AUTH_SECRET: ci-build-placeholder-secret-at-least-32-chars
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: devotta
+          POSTGRES_PASSWORD: devotta
+          POSTGRES_DB: devotta
+        ports:
+          - 5436:5432
+        options: >-
+          --health-cmd "pg_isready -U devotta -d devotta" --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cp apps/web/.env.example apps/web/.env
+      - run: pnpm --filter web db:migrate
+      - run: pnpm --filter web db:seed
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e

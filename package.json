@@ -1,24 +1,47 @@
 {
-  "name": "devotta-template",
+  "name": "app-template",
   "version": "0.0.1",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
     "lint": "turbo lint",
     "format": "turbo format",
-    "typecheck": "turbo typecheck"
+    "typecheck": "turbo typecheck",
+    "db:up": "docker compose up -d --wait && pnpm --filter web db:migrate && pnpm --filter web db:seed",
+    "db:down": "docker compose down -v",
+    "db:reset": "pnpm db:down && pnpm db:up",
+    "check": "pnpm check:no-em-dash && ultracite check",
+    "check:no-em-dash": "node scripts/check-no-em-dash.mjs",
+    "fix": "ultracite fix",
+    "prepare": "husky",
+    "test": "pnpm --filter web test",
+    "test:e2e": "pnpm --filter web test:e2e"
   },
   "devDependencies": {
-    "@workspace/eslint-config": "workspace:*",
+    "@interfere/landmines": "0.1.1",
+    "@shadcn/lint": "^0.1.5",
     "@workspace/typescript-config": "workspace:*",
-    "prettier": "^3.10.1",
-    "prettier-plugin-tailwindcss": "^0.8.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
+    "oxfmt": "^0.71.0",
+    "oxlint": "^1.94.0",
+    "oxlint-plugin-react-doctor": "^0.9.22",
     "turbo": "^2.11.11",
-    "typescript": "^5"
+    "typescript": "^5.9.3",
+    "ultracite": "8.3.1"
   },
-  "packageManager": "pnpm@11.25.0",
+  "lint-staged": {
+    "*": [
+      "node scripts/check-no-em-dash.mjs"
+    ],
+    "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,scss,md,mdx}": [
+      "pnpm exec ultracite fix --no-error-on-unmatched-pattern"
+    ]
+  },
   "engines": {
-    "node": ">=20.9.0"
-  }
+    "node": ">=24.22.3"
+  },
+  "packageManager": "pnpm@11.25.0"
 }

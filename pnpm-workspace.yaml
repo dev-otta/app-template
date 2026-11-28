@@ -1,9 +1,27 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "agents/*"
 
 allowBuilds:
-  esbuild: true
   sharp: true
   unrs-resolver: true
+  esbuild: false
   msw: false
+  "@swc/core": true
+  cbor-extract: false
+
+ignoredOptionalDependencies:
+  - "@mongodb-js/zstd"
+  - node-liblzma
+
+minimumReleaseAgeExclude:
+  - eve
+
+peerDependencyRules:
+  allowedVersions:
+    "@modelcontextprotocol/sdk": "1.32.0"
+
+overrides:
+  "@better-auth/core": "1.7.22"
+  "@better-auth/oauth-provider": "1.7.22"
